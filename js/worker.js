@@ -18,13 +18,14 @@ function oklab(r, g, b, out, o) {
 }
 const hexToRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 
-// Settings per detail level (1 = simplest, 5 = most detail), tuned for a 1000px long side.
+// Settings per detail level (1 = simplest, 5 = most detail), in real printed inches.
+// minIn2: smallest paintable area; narrowIn: thinnest paintable strip (half-width).
 const DETAIL = {
-  1: { minArea: 650, narrow: 3.0, blur: 2, mode: 3 },
-  2: { minArea: 380, narrow: 2.5, blur: 2, mode: 2 },
-  3: { minArea: 220, narrow: 2.0, blur: 1, mode: 2 },
-  4: { minArea: 120, narrow: 1.6, blur: 1, mode: 1 },
-  5: { minArea: 60, narrow: 1.2, blur: 0, mode: 1 },
+  1: { minIn2: 0.20, narrowIn: 0.060, blur: 2, mode: 3 },
+  2: { minIn2: 0.12, narrowIn: 0.050, blur: 2, mode: 2 },
+  3: { minIn2: 0.07, narrowIn: 0.040, blur: 1, mode: 2 },
+  4: { minIn2: 0.04, narrowIn: 0.032, blur: 1, mode: 1 },
+  5: { minIn2: 0.022, narrowIn: 0.024, blur: 0, mode: 1 },
 };
 
 const progress = (step, pct) => postMessage({ type: 'progress', step, pct });
@@ -38,11 +39,15 @@ onmessage = e => {
   }
 };
 
-function convert({ rgba, w, h, library, nColors, detail }) {
+function convert({ rgba, w, h, library, nColors, detail, wIn, hIn }) {
   const N = w * h;
   const cfg = DETAIL[detail] || DETAIL[3];
-  const areaScale = N / (1000 * 750);
-  const minArea = Math.max(12, Math.round(cfg.minArea * areaScale));
+  const ppi = w / wIn;                       // working pixels per printed inch
+  const longIn = Math.max(wIn, hIn);
+  const big = Math.sqrt(Math.max(1, longIn / 24)); // posters are seen from farther away
+  const minArea = Math.max(12, Math.round(cfg.minIn2 * big * ppi * ppi));
+  const narrowPx = Math.max(1.1, cfg.narrowIn * Math.sqrt(big) * ppi);
+  const pt = ppi / 72;                       // pixels per printed point
 
   progress('Smoothing photo', 5);
   let rgb = new Uint8ClampedArray(N * 3);
@@ -74,7 +79,7 @@ function convert({ rgba, w, h, library, nColors, detail }) {
 
   progress('Merging tiny areas', 45);
   mergeSmall(col, w, h, minArea, k, palLab);
-  mergeNarrow(col, w, h, cfg.narrow, k, palLab, minArea * 8);
+  mergeNarrow(col, w, h, narrowPx, k, palLab, minArea * 8);
   mergeSmall(col, w, h, minArea, k, palLab);
 
   progress('Tracing outlines', 65);
@@ -100,8 +105,11 @@ function convert({ rgba, w, h, library, nColors, detail }) {
 
   const palette = order.map(ci => ({ number: num[ci], lib: pal[ci], share: used[ci] / N }));
 
-  const sw = Math.max(0.5, Math.max(w, h) / 1400);
-  let preview = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#fff"/>`;
+  const sw = Math.max(0.5, 0.8 * pt);      // ~0.8pt printed line
+  const fontMin = 5.5 * pt, fontMax = 16 * pt;
+  const dims = `viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"`;
+  const inch = `viewBox="0 0 ${w} ${h}" width="${wIn}in" height="${hIn}in"`;
+  let preview = `<svg xmlns="http://www.w3.org/2000/svg" ${dims}><rect width="${w}" height="${h}" fill="#fff"/>`;
   const byColor = order.map(() => []);
   for (let f = 0; f < nF; f++) byColor[num[facetColor[f]] - 1].push(facetPaths[f]);
   order.forEach((ci, n) => {
@@ -110,21 +118,23 @@ function convert({ rgba, w, h, library, nColors, detail }) {
   });
   preview += '</svg>';
 
-  let pattern = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#fff"/>`;
-  pattern += `<path fill="none" stroke="#8a8a8a" stroke-width="${(sw * 0.9).toFixed(2)}" stroke-linejoin="round" d="${facetPaths.join('')}"/>`;
-  pattern += `<rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" fill="none" stroke="#8a8a8a" stroke-width="${sw}"/>`;
-  pattern += `<g font-family="Arial,Helvetica,sans-serif" fill="#6a6a6a" text-anchor="middle" dominant-baseline="central">`;
+  let body = `<rect width="${w}" height="${h}" fill="#fff"/>`;
+  body += `<path fill="none" stroke="#8a8a8a" stroke-width="${sw.toFixed(2)}" stroke-linejoin="round" d="${facetPaths.join('')}"/>`;
+  body += `<rect x="${sw / 2}" y="${sw / 2}" width="${w - sw}" height="${h - sw}" fill="none" stroke="#8a8a8a" stroke-width="${sw.toFixed(2)}"/>`;
+  body += `<g font-family="Helvetica,Arial,sans-serif" fill="#6a6a6a" text-anchor="middle">`;
   for (let f = 0; f < nF; f++) {
     const L = labels[f];
     const n = num[facetColor[f]];
     const digits = n > 9 ? 2 : 1;
-    const fs = Math.max(3, Math.min(18, L.d * (digits > 1 ? 1.05 : 1.4)));
-    pattern += `<text x="${L.x + 0.5}" y="${L.y + 0.5}" font-size="${fs.toFixed(1)}">${n}</text>`;
+    const fs = Math.max(fontMin, Math.min(fontMax, L.d * (digits > 1 ? 1.05 : 1.4)));
+    body += `<text x="${L.x + 0.5}" y="${(L.y + 0.5 + fs * 0.35).toFixed(1)}" font-size="${fs.toFixed(1)}">${n}</text>`;
   }
-  pattern += '</g></svg>';
+  body += '</g>';
+  const pattern = `<svg xmlns="http://www.w3.org/2000/svg" ${dims}>${body}</svg>`;
+  const patternPrint = `<svg xmlns="http://www.w3.org/2000/svg" ${inch}>${body}</svg>`;
 
   progress('Done', 100);
-  return { w, h, palette, regions: nF, preview, pattern };
+  return { w, h, wIn, hIn, palette, regions: nF, preview, pattern, patternPrint };
 }
 
 // ---------- palette ----------
@@ -218,18 +228,19 @@ function boxBlur(src, w, h) {
 function modeFilter(col, w, h, k) {
   const out = new Uint8Array(col.length);
   const cnt = new Int32Array(k);
+  const touched = new Int32Array(9);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const touched = [];
+    let nt = 0;
     for (let dy = -1; dy <= 1; dy++) {
       const yy = y + dy; if (yy < 0 || yy >= h) continue;
       for (let dx = -1; dx <= 1; dx++) {
         const xx = x + dx; if (xx < 0 || xx >= w) continue;
-        const c = col[yy * w + xx]; if (!cnt[c]) touched.push(c); cnt[c]++;
+        const c = col[yy * w + xx]; if (!cnt[c]) touched[nt++] = c; cnt[c]++;
       }
     }
     const self = col[y * w + x];
     let best = self, bc = cnt[self];
-    for (const c of touched) { if (cnt[c] > bc) { bc = cnt[c]; best = c; } cnt[c] = 0; }
+    for (let t = 0; t < nt; t++) { const c = touched[t]; if (cnt[c] > bc) { bc = cnt[c]; best = c; } cnt[c] = 0; }
     out[y * w + x] = best;
   }
   return out;

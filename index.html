@@ -28,6 +28,11 @@
 
   <section class="card controls" id="controls" hidden>
     <div class="ctl">
+      <div class="ctl-head"><span>Print size</span><b id="sizeVal"></b></div>
+      <select id="size"></select>
+      <div class="ctl-foot"><span id="sizeNote">The photo is cropped to fit, centered.</span></div>
+    </div>
+    <div class="ctl">
       <div class="ctl-head"><span>Colors</span><b id="colorsVal">24</b></div>
       <input type="range" id="colors" min="12" max="48" step="1" value="24">
       <div class="ctl-foot"><span>Simpler</span><span>More detail</span></div>
@@ -42,8 +47,8 @@
 
   <section class="card viewer" id="viewer" hidden>
     <div class="tabs" role="tablist">
-      <button data-view="pattern" class="on">Pattern</button>
-      <button data-view="preview">Painted</button>
+      <button data-view="preview" class="on">Painted</button>
+      <button data-view="pattern">Pattern</button>
       <button data-view="original">Original</button>
     </div>
     <div class="stage" id="stage">
@@ -52,11 +57,14 @@
     </div>
     <p class="stats" id="stats"></p>
     <div class="actions">
-      <button class="primary" id="printBtn">Print pattern + key</button>
-      <button id="dlPattern">Download pattern (SVG)</button>
-      <button id="dlPreview">Download painted preview (PNG)</button>
+      <button class="primary" id="dlPdf">Download pattern PDF (true size)</button>
+      <button id="dlKey">Color key PDF</button>
+      <button id="printBtn">Print at home</button>
+      <button id="dlPreview">Painted preview (PNG)</button>
+      <button id="dlPattern">Pattern (SVG)</button>
       <button id="openFull">Open full size</button>
     </div>
+    <p class="hint" id="printHint"></p>
   </section>
 
   <section class="card" id="keyCard" hidden>

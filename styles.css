@@ -37,6 +37,8 @@ h2 { font-size: 18px; margin: 0 0 6px; }
 .ctl-head b { color: var(--accent); }
 .ctl-foot { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
 input[type=range] { width: 100%; accent-color: var(--accent); height: 28px; }
+.ctl select { width: 100%; font: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: #fff; margin: 6px 0 2px; }
+#printHint { margin-top: 10px; }
 .hint { margin: 0; color: var(--muted); font-size: 13px; }
 
 .tabs { display: flex; gap: 4px; background: #f1e9da; padding: 4px; border-radius: 10px; margin-bottom: 10px; }

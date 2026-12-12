@@ -7,9 +7,11 @@ Turn any photo into a printable paint-by-numbers pattern, with a mixing recipe f
 ## How it works
 
 - **Static site.** Everything runs in the browser (a Web Worker does the image work). Photos never leave the device. Hosted on GitHub Pages; no backend.
+- **Print size** from 6×6 in up to 48×72 in (4×6 ft). The photo is center-cropped to the size's shape. Smallest area, thinnest strip, line weight and number size are all set in real inches/points, so every size stays paintable and readable; posters allow slightly larger minimum areas since they're viewed from farther away.
 - **Colors slider (12–48)** sets how many paints the picture uses. **Detail slider (1–5)** sets the smallest area size and how much the photo is smoothed.
 - **Pipeline** (`js/worker.js`): resize to 1000px → smooth → pick N colors with k-means in OKLab and snap each to a distinct color from the 500-color library → merge areas that are too small or too thin to paint → trace outlines along region borders and smooth each shared border once, so neighbors stay watertight → place each number at the widest point of its area.
-- **Outputs:** pattern SVG, painted preview PNG, and a print view (pattern page + color key with recipes and how much of the painting each color covers).
+- **Outputs:** true-size pattern PDF (for a print shop), color key PDF (letter), painted preview PNG, pattern SVG, and a print-at-home view. PDFs are made in the browser with jsPDF + svg2pdf.js (in `vendor/`, MIT).
+- **Painted preview** shows what the finished painting looks like with the chosen number of library colors.
 
 ## Color library
 
