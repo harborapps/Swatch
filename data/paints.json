@@ -1,0 +1,23 @@
+{
+  "line": "Master's Touch Acrylic (Hobby Lobby) — temporary estimates",
+  "calibrated": false,
+  "note": "These hex values are typical pigment colors, not measured swatches. Replace each hex with a measured dry-swatch value, then rerun scripts/build-library.mjs.",
+  "paints": [
+    { "id": "W",  "name": "Titanium White",           "hex": "#F4F3EE", "strength": 1.0 },
+    { "id": "K",  "name": "Mars Black",               "hex": "#1E1D1C", "strength": 1.0 },
+    { "id": "YL", "name": "Cadmium Yellow Light Hue", "hex": "#F5D21A", "strength": 1.0 },
+    { "id": "YM", "name": "Cadmium Yellow Medium Hue","hex": "#F2AE0C", "strength": 1.0 },
+    { "id": "YO", "name": "Yellow Ochre",             "hex": "#C48E2C", "strength": 1.0 },
+    { "id": "OR", "name": "Cadmium Orange Hue",       "hex": "#EA5F1C", "strength": 1.0 },
+    { "id": "RM", "name": "Cadmium Red Medium Hue",   "hex": "#C51F25", "strength": 1.0 },
+    { "id": "AC", "name": "Alizarin Crimson Hue",     "hex": "#7E1B2E", "strength": 1.0 },
+    { "id": "DP", "name": "Dioxazine Purple",         "hex": "#3B1E57", "strength": 1.0 },
+    { "id": "UB", "name": "Ultramarine Blue",         "hex": "#23318F", "strength": 1.0 },
+    { "id": "PB", "name": "Phthalo Blue",             "hex": "#0F2F6B", "strength": 1.0 },
+    { "id": "PG", "name": "Phthalo Green",            "hex": "#0C4D3E", "strength": 1.0 },
+    { "id": "SG", "name": "Sap Green",                "hex": "#3E5A1F", "strength": 1.0 },
+    { "id": "BS", "name": "Burnt Sienna",             "hex": "#8A3F1D", "strength": 1.0 },
+    { "id": "BU", "name": "Burnt Umber",              "hex": "#4A3022", "strength": 1.0 },
+    { "id": "RS", "name": "Raw Sienna",               "hex": "#B06F2E", "strength": 1.0 }
+  ]
+}

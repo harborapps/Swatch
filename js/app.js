@@ -1,0 +1,190 @@
+'use strict';
+(() => {
+  const $ = id => document.getElementById(id);
+  const WORK_SIZE = 1000; // long side in pixels used for the pattern
+  const DETAIL_NAMES = { 1: 'Very low', 2: 'Low', 3: 'Medium', 4: 'High', 5: 'Very high' };
+
+  let LIB = null, paintsById = {};
+  let source = null;        // { rgba, w, h, url, name }
+  let result = null;        // last worker result
+  let urls = {};            // blob URLs for current views
+  let view = 'pattern';
+  let worker = null, debounce = 0;
+
+  // ---------- library ----------
+  fetch('data/library.json').then(r => r.json()).then(lib => {
+    LIB = lib;
+    lib.paints.forEach(p => { paintsById[p.id] = p; });
+    $('libCount').textContent = lib.colors.length;
+    $('baseCount').textContent = lib.paints.length;
+    const grid = $('lib');
+    lib.colors.forEach(c => {
+      const s = document.createElement('span');
+      s.style.background = c.hex; s.title = '#' + c.id;
+      s.onclick = () => {
+        grid.querySelectorAll('.sel').forEach(e => e.classList.remove('sel'));
+        s.classList.add('sel');
+        $('libPick').innerHTML = `<b>Color ${c.id}</b> (${c.hex}): ${recipeText(c.recipe)}`;
+      };
+      grid.appendChild(s);
+    });
+    if (source) run();
+  });
+
+  function recipeText(recipe) {
+    if (recipe.length === 1) return `${paintsById[recipe[0][0]].name}, straight from the tube`;
+    return recipe.map(([id, n]) => `${n} part${n > 1 ? 's' : ''} ${paintsById[id].name}`).join(' + ');
+  }
+
+  // ---------- upload ----------
+  const drop = $('drop');
+  $('file').addEventListener('change', e => e.target.files[0] && load(e.target.files[0]));
+  ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) load(f); });
+
+  function load(file) {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const s = WORK_SIZE / Math.max(img.naturalWidth, img.naturalHeight);
+      const w = Math.max(1, Math.round(img.naturalWidth * s)), h = Math.max(1, Math.round(img.naturalHeight * s));
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const ctx = cv.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      if (source) URL.revokeObjectURL(source.url);
+      source = { rgba: ctx.getImageData(0, 0, w, h).data, w, h, url, name: file.name.replace(/\.[^.]+$/, '') || 'swatch' };
+      $('controls').hidden = false; $('viewer').hidden = false;
+      drop.classList.add('compact');
+      drop.querySelector('.drop-big').textContent = 'Choose a different photo';
+      run();
+    };
+    img.onerror = () => alert("That file couldn't be opened as an image.");
+    img.src = url;
+  }
+
+  // ---------- controls ----------
+  const colors = $('colors'), detail = $('detail');
+  const sync = () => { $('colorsVal').textContent = colors.value; $('detailVal').textContent = DETAIL_NAMES[detail.value]; };
+  [colors, detail].forEach(el => el.addEventListener('input', () => {
+    sync(); clearTimeout(debounce); debounce = setTimeout(run, 350);
+  }));
+  sync();
+
+  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+    view = b.dataset.view; show();
+  }));
+
+  // ---------- conversion ----------
+  function run() {
+    if (!source || !LIB) return;
+    if (worker) worker.terminate();
+    worker = new Worker('js/worker.js');
+    busy(true, 'Starting…', 2);
+    worker.onmessage = e => {
+      const m = e.data;
+      if (m.type === 'progress') return busy(true, m.step + '…', m.pct);
+      if (m.type === 'error') { busy(false); alert('Something went wrong: ' + m.message); return; }
+      worker.terminate(); worker = null;
+      result = m;
+      Object.values(urls).forEach(u => URL.revokeObjectURL(u));
+      urls = {
+        pattern: URL.createObjectURL(new Blob([m.pattern], { type: 'image/svg+xml' })),
+        preview: URL.createObjectURL(new Blob([m.preview], { type: 'image/svg+xml' })),
+      };
+      busy(false); show(); renderKey();
+    };
+    worker.postMessage({
+      rgba: source.rgba, w: source.w, h: source.h,
+      library: LIB.colors, nColors: +colors.value, detail: +detail.value,
+    });
+  }
+
+  function busy(on, text, pct) {
+    $('busy').hidden = !on;
+    if (text) $('busyText').textContent = text;
+    if (pct != null) $('barFill').style.width = pct + '%';
+  }
+
+  function show() {
+    const img = $('viewImg');
+    if (view === 'original' && source) img.src = source.url;
+    else if (urls[view]) img.src = urls[view];
+    if (result) $('stats').textContent = `${result.regions} areas to paint · ${result.palette.length} colors`;
+  }
+
+  function renderKey() {
+    const ol = $('key'); ol.innerHTML = '';
+    const used = new Set();
+    result.palette.forEach(p => {
+      const c = LIB.colors[p.lib];
+      c.recipe.forEach(([id]) => used.add(id));
+      const li = document.createElement('li');
+      li.innerHTML = `<span class="n">${p.number}</span><span class="sw" style="background:${c.hex}"></span>
+        <span><span class="rec">${recipeText(c.recipe)}</span><br><span class="amt">${amount(p.share)} · library color ${c.id}</span></span>`;
+      ol.appendChild(li);
+    });
+    $('paintsUsed').textContent = LIB.paints.filter(p => used.has(p.id)).map(p => p.name).join(', ');
+    $('calibNote').hidden = !!LIB.calibrated;
+    $('keyCard').hidden = false;
+  }
+  const amount = s => s < 0.01 ? 'under 1% of the painting' : `about ${Math.round(s * 100)}% of the painting`;
+
+  // ---------- outputs ----------
+  function download(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+
+  $('dlPattern').onclick = () => result && download(new Blob([result.pattern], { type: 'image/svg+xml' }), `${source.name}-pattern.svg`);
+
+  $('dlPreview').onclick = () => {
+    if (!result) return;
+    const img = new Image();
+    img.onload = () => {
+      const s = 2, cv = document.createElement('canvas');
+      cv.width = result.w * s; cv.height = result.h * s;
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      cv.toBlob(b => download(b, `${source.name}-painted.png`), 'image/png');
+    };
+    img.src = urls.preview;
+  };
+
+  $('openFull').onclick = () => {
+    const u = view === 'original' ? source && source.url : urls[view];
+    if (u) window.open(u, '_blank');
+  };
+
+  $('printBtn').onclick = () => {
+    if (!result) return;
+    const landscape = result.w > result.h;
+    let st = document.getElementById('pageStyle');
+    if (!st) { st = document.createElement('style'); st.id = 'pageStyle'; document.head.appendChild(st); }
+    st.textContent = `@page { size: ${landscape ? 'landscape' : 'portrait'}; }`;
+    const rows = result.palette.map(p => {
+      const c = LIB.colors[p.lib];
+      return `<tr><td class="n">${p.number}</td><td class="sw"><i style="background:${c.hex}"></i></td>
+        <td>${recipeText(c.recipe)}</td><td class="amt">${Math.max(1, Math.round(p.share * 100))}%</td></tr>`;
+    }).join('');
+    const pr = $('print');
+    pr.innerHTML = `
+      <div class="pg pg-art"><img src="${urls.pattern}" alt=""></div>
+      <div class="pg pk">
+        <div class="head"><div>
+        <h2>Swatch color key</h2>
+        <p>${result.palette.length} colors · ${result.regions} areas. Mix each color by the parts listed (for example, 2 parts + 1 part).
+        The % column is roughly how much of the painting uses that color, so you can mix enough in one batch.
+        ${LIB.calibrated ? '' : 'Recipes are estimates from a temporary library: test-mix a small amount first.'}</p>
+        <p><b>Paints needed:</b> ${$('paintsUsed').textContent}</p>
+        </div><img class="mini" src="${urls.preview}" alt=""></div>
+        <table>${rows}</table>
+      </div>`;
+    const imgs = [...pr.querySelectorAll('img')];
+    Promise.all(imgs.map(i => i.complete ? 1 : new Promise(r => { i.onload = i.onerror = r; }))).then(() => window.print());
+  };
+})();

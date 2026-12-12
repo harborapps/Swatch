@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swatch — Paint by Numbers Maker</title>
+<meta name="description" content="Turn any photo into a printable paint-by-numbers pattern with mixing recipes for every color.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <img src="icon.svg" alt="" class="logo">
+    <div>
+      <h1>Swatch</h1>
+      <p class="tag">Photo → paint by numbers, with a mixing recipe for every color</p>
+    </div>
+  </header>
+
+  <section class="card" id="uploadCard">
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="image/*" hidden>
+      <span class="drop-big">Choose a photo</span>
+      <span class="drop-small">or drop one here. It stays on your device.</span>
+    </label>
+  </section>
+
+  <section class="card controls" id="controls" hidden>
+    <div class="ctl">
+      <div class="ctl-head"><span>Colors</span><b id="colorsVal">24</b></div>
+      <input type="range" id="colors" min="12" max="48" step="1" value="24">
+      <div class="ctl-foot"><span>Simpler</span><span>More detail</span></div>
+    </div>
+    <div class="ctl">
+      <div class="ctl-head"><span>Detail</span><b id="detailVal">Medium</b></div>
+      <input type="range" id="detail" min="1" max="5" step="1" value="3">
+      <div class="ctl-foot"><span>Big shapes</span><span>Fine shapes</span></div>
+    </div>
+    <p class="hint" id="hint">Tip: 24 colors at medium detail looks like a store-bought kit. Use more detail for prints 16×20 or larger.</p>
+  </section>
+
+  <section class="card viewer" id="viewer" hidden>
+    <div class="tabs" role="tablist">
+      <button data-view="pattern" class="on">Pattern</button>
+      <button data-view="preview">Painted</button>
+      <button data-view="original">Original</button>
+    </div>
+    <div class="stage" id="stage">
+      <img id="viewImg" alt="">
+      <div class="busy" id="busy" hidden><div class="bar"><i id="barFill"></i></div><span id="busyText">Working…</span></div>
+    </div>
+    <p class="stats" id="stats"></p>
+    <div class="actions">
+      <button class="primary" id="printBtn">Print pattern + key</button>
+      <button id="dlPattern">Download pattern (SVG)</button>
+      <button id="dlPreview">Download painted preview (PNG)</button>
+      <button id="openFull">Open full size</button>
+    </div>
+  </section>
+
+  <section class="card" id="keyCard" hidden>
+    <h2>Color key &amp; mixing recipes</h2>
+    <p class="warn" id="calibNote" hidden>These recipes come from a temporary color library based on typical paint colors. Mix a small test batch first and compare it to the swatch.</p>
+    <p class="sub">Paints used: <span id="paintsUsed"></span></p>
+    <ol class="key" id="key"></ol>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>All <span id="libCount">500</span> library colors</summary>
+      <p class="sub">Every color Swatch can choose from, mixed from <span id="baseCount"></span> base paints. Tap a color to see its recipe.</p>
+      <div class="lib" id="lib"></div>
+      <p class="sub" id="libPick"></p>
+    </details>
+  </section>
+
+  <footer>Swatch runs entirely in your browser. Your photos are never uploaded.</footer>
+</div>
+
+<div id="print" aria-hidden="true"></div>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "name": "swatch",
+  "private": true,
+  "description": "Photo to paint-by-numbers pattern with paint mixing recipes",
+  "type": "module",
+  "scripts": { "build-library": "node scripts/build-library.mjs" },
+  "devDependencies": { "spectral.js": "^3.0.0" }
+}
