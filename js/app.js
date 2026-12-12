@@ -1,4 +1,5 @@
 'use strict';
+const APP_VERSION = 3; // bump with ?v= in index.html on every release so phones fetch fresh files
 (() => {
   const $ = id => document.getElementById(id);
   // Print sizes in inches (short side x long side). The long side follows the photo's orientation.
@@ -20,7 +21,7 @@
   let worker = null, debounce = 0;
 
   // ---------- library ----------
-  fetch('data/library.json').then(r => r.json()).then(lib => {
+  fetch('data/library.json?v=' + APP_VERSION).then(r => r.json()).then(lib => {
     LIB = lib;
     lib.paints.forEach(p => { paintsById[p.id] = p; });
     $('libCount').textContent = lib.colors.length;
@@ -119,7 +120,7 @@
   function run() {
     if (!source || !LIB) return;
     if (worker) worker.terminate();
-    worker = new Worker('js/worker.js');
+    worker = new Worker('js/worker.js?v=' + APP_VERSION);
     busy(true, 'Starting…', 2);
     worker.onmessage = e => {
       const m = e.data;
@@ -186,7 +187,7 @@
   // ---------- PDFs ----------
   let pdfLibs = null;
   function loadPdfLibs() {
-    if (!pdfLibs) pdfLibs = ['vendor/jspdf.umd.min.js', 'vendor/svg2pdf.umd.min.js'].reduce((p, src) => p.then(() => new Promise((ok, bad) => {
+    if (!pdfLibs) pdfLibs = ['vendor/jspdf.umd.min.js?v=' + APP_VERSION, 'vendor/svg2pdf.umd.min.js?v=' + APP_VERSION].reduce((p, src) => p.then(() => new Promise((ok, bad) => {
       const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s);
     })), Promise.resolve());
     return pdfLibs;
