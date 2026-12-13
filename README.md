@@ -2,7 +2,7 @@
 
 Turn any photo into a printable paint-by-numbers pattern, with a mixing recipe for every color.
 
-**Live app:** https://jbecher728.github.io/Swatch/
+**Live app:** https://harborapps.github.io/Swatch/
 
 ## How it works
 
